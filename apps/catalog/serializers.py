@@ -21,10 +21,12 @@ class ProductListSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ("id", "name", "slug", "price", "in_stock", "category", "primary_image")
+        fields = ("id", "name", "slug", "price", "in_stock", "category", "primary_image", "catalogue_only")
 
     def get_primary_image(self, obj):
-        image = obj.images.first()
+        if obj.cover:
+            return obj.cover
+        image = next(iter(obj.images.all()), None)
         if not image:
             return None
         request = self.context.get("request")
@@ -40,5 +42,11 @@ class ProductDetailSerializer(serializers.ModelSerializer):
         model = Product
         fields = (
             "id", "name", "slug", "description", "price",
-            "stock", "in_stock", "category", "images",
+            "stock", "in_stock", "category", "images", "catalogue_only", "helmet",
         )
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.catalogue_only:
+            data["stock"] = None
+        return data

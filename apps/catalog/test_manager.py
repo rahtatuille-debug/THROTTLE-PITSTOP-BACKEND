@@ -1,0 +1,58 @@
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
+from django.test import TestCase
+from django.urls import reverse
+
+from apps.orders.serializers import OrderCreateSerializer
+from rest_framework.exceptions import ValidationError
+from .models import Product
+
+
+class ShopManagerTests(TestCase):
+    def setUp(self):
+        self.staff = get_user_model().objects.create_user(username="manager", is_staff=True)
+        self.url = reverse("admin:catalog_product_changelist")
+        self.product = Product.objects.get(slug="axor-catalogue-axor-mx-carbon-helmet")
+        self.edit = reverse("admin:catalog_product_change", args=[self.product.pk])
+
+    def test_permissions_and_import(self):
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.staff.user_permissions.add(Permission.objects.get(codename="view_product"))
+        self.assertEqual(self.client.post(self.edit, {}).status_code, 403)
+        self.assertContains(self.client.get("/admin/"), "Manage products")
+        page = self.client.get(self.url, {"q": "MX Carbon", "category__id__exact": "", "is_active__exact": "1"})
+        self.assertContains(page, self.product.name)
+        self.assertContains(page, self.product.cover)
+        self.assertNotContains(page, "Brutale Fighter")
+        self.assertEqual(Product.objects.exclude(helmet={}).count(), 69)
+        self.assertEqual(sum(len(p.helmet["colourways"]) for p in Product.objects.all()), 173)
+        self.assertIsNone(self.product.stock)
+        self.assertIsNone(self.product.price)
+        response = self.client.get("/api/products/?page_size=100").json()
+        self.assertEqual(len(response["results"]), 69)
+        self.assertTrue(response["managed_catalogue"])
+
+    def test_edit_and_visibility(self):
+        self.staff.user_permissions.add(Permission.objects.get(codename="change_product"))
+        self.client.force_login(self.staff)
+        p = self.product
+        self.assertContains(self.client.get(self.edit), "Units in stock")
+        data = dict(name=p.name, category=p.category_id, description="Updated", stock=2, price="12000")
+        self.assertEqual(self.client.post(self.edit, data).status_code, 302)
+        detail = "/api/products/" + p.slug + "/"
+        self.assertEqual(self.client.get(detail).status_code, 404)
+        self.assertContains(self.client.get(self.url, {"is_active__exact": "0"}), p.name)
+        self.assertEqual(self.client.post(self.edit, dict(data, is_active="on")).status_code, 302)
+        item = self.client.get(detail).json()
+        self.assertEqual(item["description"], "Updated")
+        self.assertEqual(item["price"], "12000.00")
+        self.assertTrue(item["catalogue_only"])
+        self.assertIsNone(item["stock"])
+        self.assertEqual(item["helmet"]["colourways"], p.helmet["colourways"])
+        with self.assertRaises(ValidationError):
+            OrderCreateSerializer().validate_items([dict(product_id=p.pk, quantity=1)])
+        other = Product.objects.create(name="Boots", category=p.category, price=100, stock=2)
+        self.assertTrue(other.in_stock)
+        self.assertTrue(OrderCreateSerializer().validate_items([dict(product_id=other.pk, quantity=1)]))

@@ -1,0 +1,12 @@
+{% extends "admin/change_form.html" %}
+{% block nav-sidebar %}{% endblock %}
+{% block extrahead %}{{ block.super }}
+<style>
+#content{max-width:920px;margin:auto}
+#content .module h2{background:#191919;color:white;padding:14px;font-weight:600}
+#content .option{display:flex;align-items:center;gap:16px;padding:8px 0}
+.option img{object-fit:contain}
+#content .submit-row input.default{background:#ff8120;color:#171717;font-weight:bold}
+#content .form-row input:not([type=checkbox]),#content textarea{max-width:100%;box-sizing:border-box}
+</style>
+{% endblock %}

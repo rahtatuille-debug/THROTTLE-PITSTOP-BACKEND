@@ -35,7 +35,7 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         errors = []
         for item in items:
             product = products_by_id.get(item["product_id"])
-            if product is None:
+            if product is None or product.catalogue_only:
                 errors.append(
                     f"Product {item['product_id']} is no longer available."
                 )
@@ -68,6 +68,8 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         for item in items_data:
             product = products_by_id[item["product_id"]]
             quantity = item["quantity"]
+            if not product.is_active or product.catalogue_only:
+                raise serializers.ValidationError("This item is unavailable for online checkout.")
             if quantity > product.stock:
                 raise serializers.ValidationError(
                     f"Only {product.stock} left of \"{product.name}\" "

@@ -1,0 +1,11 @@
+{% extends "admin/index.html" %}
+{% block content %}
+{% if perms.catalog.view_product or perms.catalog.change_product %}
+<div style="background:#171717;color:white;padding:22px;margin-bottom:20px;border-radius:12px">
+<h2 style="color:white;margin-top:0">Shop products</h2>
+<p>Find products, update prices and stock, or hide items from the shop.</p>
+<a style="display:inline-block;background:#ff8120;color:#171717;padding:12px 18px;border-radius:6px;font-weight:bold" href="{% url 'admin:catalog_product_changelist' %}">Manage products →</a>
+</div>
+{% endif %}
+{{ block.super }}
+{% endblock %}

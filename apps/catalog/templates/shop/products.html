@@ -1,0 +1,49 @@
+{% extends "admin/base_site.html" %}
+{% load admin_list %}
+{% block title %}Products | Throttle Pitstop{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}
+<style>
+#content{max-width:1120px;margin:auto;padding:24px 16px}
+.shop{color:#191919;background:#f6f6f4;padding:clamp(12px,3vw,32px);border-radius:16px}
+.shop .top,.tools,.row,.item{display:flex;align-items:center;gap:12px}
+.shop .top{justify-content:space-between;margin-bottom:20px}
+.shop h1{font-size:28px;font-weight:700;color:#171717;margin:0}
+.shop .muted{color:#595959;font-size:13px;margin-top:4px}
+.shop a.cta,.shop button{background:#ff8120;border:0;color:#161616;font-weight:700;border-radius:8px;cursor:pointer;padding:13px 16px;white-space:nowrap}
+.shop .tools{flex-wrap:wrap;margin-bottom:20px;gap:8px}
+.tools input,.tools select{background:white;color:#202020;border:1px solid #ccc;border-radius:8px;box-sizing:border-box;height:44px;padding:0 10px;min-width:0;max-width:100%}
+.tools input{flex:1 1 220px}.tools select{flex:1 1 130px}
+.shop .row{display:grid;grid-template-columns:minmax(0,3fr) 1fr 1fr 90px 40px;background:white;color:#191919;margin-bottom:8px;border:1px solid #eee;border-radius:10px;padding:12px;font-size:14px}
+.shop .row:hover,.shop .row:focus{border-color:#ed7515}
+.item img,.empty-photo{height:64px;width:64px;object-fit:contain;border-radius:6px;flex:none}
+.empty-photo{display:grid;place-items:center;background:#f5f5f5;font-size:12px}
+.shop small{display:block;color:#656565;margin-bottom:4px}
+.state{background:#e3f4e9;color:#205337;border-radius:24px;padding:6px 10px;text-align:center;font-weight:600;font-size:12px}
+.state.off{color:#555;background:#eee}.edit{font-weight:bold;text-decoration:underline}
+.shop .paginator{background:transparent;color:#333}
+@media(max-width:760px){.shop .row{grid-template-columns:1fr 1fr auto;gap:10px}.item{grid-column:1/-1}.edit{display:none}.shop .top{flex-wrap:wrap}.shop h1{font-size:23px}.tools input{flex-basis:100%}#content{padding:8px}.item strong{overflow-wrap:anywhere}}
+</style>
+<section class="shop">
+<div class="top"><div><h1>Products</h1><div class="muted">{{ cl.result_count }} product{{ cl.result_count|pluralize }} · Select a product to see details</div></div>
+{% if has_add_permission %}<a class="cta" href="{% url 'admin:catalog_product_add' %}">+ Add product</a>{% endif %}</div>
+<form class="tools" method="get">
+<input type="search" name="q" value="{{ cl.query }}" placeholder="Search products" aria-label="Search products">
+<select name="category__id__exact" aria-label="Category"><option value="">All categories</option>
+{% for c in categories %}<option value="{{ c.pk }}" {% if chosen == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+<select name="is_active__exact" aria-label="Shop visibility"><option value="">All products</option><option value="1" {% if visibility == "1" %}selected{% endif %}>Visible</option><option value="0" {% if visibility == "0" %}selected{% endif %}>Hidden</option></select>
+<button type="submit">Search</button><a href="{% url 'admin:catalog_product_changelist' %}">Clear</a>
+</form>
+{% for p in cl.result_list %}
+<a class="row" href="{% url 'admin:catalog_product_change' p.pk %}{% if request.GET %}?_changelist_filters={{ request.GET.urlencode|urlencode:"" }}{% endif %}">
+<div class="item">{% if p.cover %}<img loading="lazy" src="{{ p.cover }}" alt="">{% elif p.images.all %}<img loading="lazy" src="{{ p.images.all.0.image.url }}" alt="">{% else %}<span class="empty-photo">No photo</span>{% endif %}
+<div><strong>{{ p.name }}</strong><div class="muted">{{ p.category }}{% if p.catalogue_only %} · Enquiry only{% endif %}</div></div></div>
+<div><small>Price (KES)</small>{{ p.price|default_if_none:"Ask" }}</div>
+<div><small>Stock</small>{{ p.stock|default_if_none:"Unset" }}</div>
+{% if p.is_active %}<span class="state">Visible</span>{% else %}<span class="state off">Hidden</span>{% endif %}
+<span class="edit">{% if has_change_permission %}Edit{% else %}View{% endif %}</span></a>
+{% empty %}<p>No matching products. Try another name or clear the filters.</p>{% endfor %}
+{% pagination cl %}
+</section>
+{% endblock %}
