@@ -27,11 +27,11 @@ class ShopManagerTests(TestCase):
         self.assertContains(page, self.product.cover)
         self.assertNotContains(page, "Brutale Fighter")
         self.assertEqual(Product.objects.exclude(helmet={}).count(), 69)
-        self.assertEqual(sum(len(p.helmet["colourways"]) for p in Product.objects.all()), 173)
+        self.assertEqual(sum(len(p.helmet["colourways"]) for p in Product.objects.exclude(helmet={})), 173)
         self.assertIsNone(self.product.stock)
         self.assertIsNone(self.product.price)
         response = self.client.get("/api/products/?page_size=100").json()
-        self.assertEqual(len(response["results"]), 69)
+        self.assertEqual(sum(bool(p.get("catalogue_only")) and "axor-catalogue" in p["slug"] for p in response["results"]), 69)
         self.assertTrue(response["managed_catalogue"])
 
     def test_edit_and_visibility(self):
@@ -56,3 +56,19 @@ class ShopManagerTests(TestCase):
         other = Product.objects.create(name="Boots", category=p.category, price=100, stock=2)
         self.assertTrue(other.in_stock)
         self.assertTrue(OrderCreateSerializer().validate_items([dict(product_id=other.pk, quantity=1)]))
+
+
+class ShopProductTests(TestCase):
+    def test_shop_products_have_prices_and_photos(self):
+        response = self.client.get("/api/products/?page_size=100").json()
+        shop = {p["slug"]: p for p in response["results"] if not p["slug"].startswith("axor-catalogue")}
+        self.assertEqual(len(shop), 17)
+        boots = shop["motowolf-riding-boots"]
+        self.assertEqual(boots["price"], "20000.00")
+        self.assertEqual(boots["primary_image"], "http://testserver/static/catalog/products/motowolf-riding-boots.webp")
+        self.assertTrue(boots["catalogue_only"])
+        self.assertIn("yamaha-tenere-700", shop)
+        self.assertIsNone(shop["straps"]["primary_image"])
+        detail = self.client.get("/api/products/santa-helmet-mask/").json()
+        self.assertEqual(detail["images"][0]["image"], "http://testserver/static/catalog/products/santa-helmet-mask.webp")
+        self.assertEqual(Product.objects.get(slug="axor-catalogue-x-cross-dual-visor-orbit-helmet").price, 25000)
