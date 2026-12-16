@@ -62,7 +62,7 @@ class ShopProductTests(TestCase):
     def test_shop_products_have_prices_and_photos(self):
         response = self.client.get("/api/products/?page_size=100").json()
         shop = {p["slug"]: p for p in response["results"] if not p["slug"].startswith("axor-catalogue")}
-        self.assertEqual(len(shop), 17)
+        self.assertEqual(len(shop), 22)
         boots = shop["motowolf-riding-boots"]
         self.assertEqual(boots["price"], "20000.00")
         self.assertEqual(boots["primary_image"], "http://testserver/static/catalog/products/motowolf-riding-boots.webp")
@@ -72,3 +72,8 @@ class ShopProductTests(TestCase):
         detail = self.client.get("/api/products/santa-helmet-mask/").json()
         self.assertEqual(detail["images"][0]["image"], "http://testserver/static/catalog/products/santa-helmet-mask.webp")
         self.assertEqual(Product.objects.get(slug="axor-catalogue-x-cross-dual-visor-orbit-helmet").price, 25000)
+        kit = shop["future-eyes-bmw-canbus-kit-x100-z4"]
+        self.assertEqual(kit["price"], "55499.00")
+        self.assertEqual(kit["category"]["slug"], "lighting")
+        self.assertEqual(kit["primary_image"], "http://testserver/static/catalog/products/future-eyes-bmw-canbus-kit-x100-z4.webp")
+        self.assertEqual(shop["future-eyes-c4"]["price"], "35000.00")
