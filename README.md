@@ -59,12 +59,42 @@ docker compose exec web python manage.py seed_catalog
 | GET    | `/api/products/<slug>/`    | Product detail                       |
 | POST   | `/api/orders/`             | Place an order (guest checkout, no login needed) |
 | GET    | `/api/orders/<id>/`        | Order detail for the confirmation page |
+| GET    | `/api/launches/`           | Published launch pages, newest first (the home page's “New drop” banner) |
+| GET    | `/api/launches/<slug>/`    | One launch page: opening, chapters, specs, fitted photos and the linked product |
 
 ## Managing products
 
 Everything is managed from Django admin at `/admin/` — add categories,
 products, and upload product photos there. No separate admin UI needed;
 this is intentional (see the build plan's Phase 1 notes).
+
+## Launch pages
+
+New stock can get a cinematic launch page at `/launch/<slug>` on the storefront,
+built entirely in admin under **Product launches → Launches**:
+
+- **Product**: the item being launched. Its price and stock show on the page
+  live, so they're never typed twice.
+- **Opening screen**: a huge headline (e.g. “X100”), one line under it, and an
+  optional muted video (MP4, under 8 MB) with a still image that shows while it
+  loads or if it can't play.
+- **Chapters**, in order: *the problem it solves*, *detail close-up* (zooms on
+  scroll), *specs* (shows the spec numbers as counters), *before / after slider*
+  (needs both photos, same framing), *fitted on real bikes* (shows the photos)
+  and plain *text and image*. A chapter whose photos are missing is skipped.
+- **Specs**: a number with an optional prefix and unit, e.g. `IP` `67`, or
+  `18000` `lm`.
+- **Photos**: the fitted-on-real-bikes strip.
+
+Every media slot takes an upload **or** a pasted link. Use links (e.g. to a
+Cloudinary or other CDN file, or a `/static/` path) until uploaded media has
+permanent storage: uploads are only served when `DEBUG` is on, and Render's disk
+is wiped on each deploy. Tick **published** to put a page live; the newest
+published launch becomes the home page's “New drop”.
+
+Migration `launches/0002` seeds a published Future Eyes X100 launch from the
+product's own description and photo. Add a before/after pair and fitted-bike
+photos in admin to complete it.
 
 ## What's not built yet
 
