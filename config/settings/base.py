@@ -43,6 +43,7 @@ INSTALLED_APPS = [
 
     "apps.accounts",
     "apps.catalog",
+    "apps.launches",
     "apps.core",
     "apps.orders",
 ]

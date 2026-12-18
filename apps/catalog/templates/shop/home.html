@@ -7,5 +7,12 @@
 <a style="display:inline-block;background:#ff8120;color:#171717;padding:12px 18px;border-radius:6px;font-weight:bold" href="{% url 'admin:catalog_product_changelist' %}">Manage products →</a>
 </div>
 {% endif %}
+{% if perms.launches.view_launch or perms.launches.change_launch %}
+<div style="background:#171717;color:white;padding:22px;margin-bottom:20px;border-radius:12px">
+<h2 style="color:white;margin-top:0">Launch pages</h2>
+<p>Tell the story of new stock in chapters: opening video, the problem it solves, close-ups, specs, before/after and fitted photos. The newest published launch shows as “New drop” on the home page.</p>
+<a style="display:inline-block;background:#ff8120;color:#171717;padding:12px 18px;border-radius:6px;font-weight:bold" href="{% url 'admin:launches_launch_changelist' %}">Manage launches →</a>
+</div>
+{% endif %}
 {{ block.super }}
 {% endblock %}
