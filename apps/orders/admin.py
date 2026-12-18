@@ -21,7 +21,8 @@ class OrderAdmin(admin.ModelAdmin):
     )
     list_filter = ("status", "payment_method")
     list_editable = ("status",)
-    search_fields = ("customer_name", "customer_phone")
+    search_fields = ("customer_name", "customer_phone", "user__email")
+    readonly_fields = ("user", "bike")
     inlines = [OrderItemInline]
 
     def order_total(self, obj):
