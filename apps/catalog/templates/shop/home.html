@@ -7,6 +7,14 @@
 <a style="display:inline-block;background:#ff8120;color:#171717;padding:12px 18px;border-radius:6px;font-weight:bold" href="{% url 'admin:catalog_product_changelist' %}">Manage products →</a>
 </div>
 {% endif %}
+{% if perms.workshop.view_booking or perms.workshop.change_booking %}
+<div style="background:#171717;color:white;padding:22px;margin-bottom:20px;border-radius:12px">
+<h2 style="color:white;margin-top:0">Workshop bookings{% if waiting_bookings %} <span style="background:#ff8120;color:#171717;border-radius:999px;padding:2px 10px;font-size:14px;vertical-align:middle">{{ waiting_bookings }} waiting</span>{% endif %}</h2>
+<p>Bookings customers make from their accounts. Confirm a time, then move the bike through the workshop: confirming, and marking it ready to collect, emails the customer.</p>
+<a style="display:inline-block;background:#ff8120;color:#171717;padding:12px 18px;border-radius:6px;font-weight:bold" href="{% url 'admin:workshop_booking_changelist' %}?status__exact=requested">See new bookings →</a>
+<a style="display:inline-block;color:white;padding:12px 18px;font-weight:bold" href="{% url 'admin:workshop_booking_changelist' %}">All bookings</a>
+</div>
+{% endif %}
 {% if perms.launches.view_launch or perms.launches.change_launch %}
 <div style="background:#171717;color:white;padding:22px;margin-bottom:20px;border-radius:12px">
 <h2 style="color:white;margin-top:0">Launch pages</h2>
