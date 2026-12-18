@@ -4,6 +4,7 @@
 set -e
 
 python manage.py migrate --noinput
+python manage.py createcachetable
 python manage.py collectstatic --noinput
 
 # Admin login without a shell: set DJANGO_SUPERUSER_USERNAME,

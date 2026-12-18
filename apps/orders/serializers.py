@@ -1,5 +1,6 @@
 from django.db import transaction
 from rest_framework import serializers
+from apps.accounts.models import Bike
 from apps.catalog.models import Product
 from .models import Order, OrderItem
 
@@ -15,14 +16,25 @@ class OrderItemCreateSerializer(serializers.Serializer):
 
 class OrderCreateSerializer(serializers.ModelSerializer):
     items = OrderItemCreateSerializer(many=True, write_only=True)
+    bike = serializers.PrimaryKeyRelatedField(
+        queryset=Bike.objects.none(), required=False, allow_null=True,
+    )
 
     class Meta:
         model = Order
         fields = (
             "id", "customer_name", "customer_phone", "delivery_address",
-            "payment_method", "notes", "items",
+            "payment_method", "notes", "items", "bike",
         )
         read_only_fields = ("id",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # A signed-in customer can tag the order with one of their own bikes;
+        # guests (and anyone else's bike ids) can't.
+        request = self.context.get("request")
+        if request is not None and request.user.is_authenticated:
+            self.fields["bike"].queryset = Bike.objects.filter(user=request.user)
 
     def validate_items(self, items):
         if not items:
@@ -99,10 +111,35 @@ class OrderItemDetailSerializer(serializers.ModelSerializer):
 class OrderDetailSerializer(serializers.ModelSerializer):
     items = OrderItemDetailSerializer(many=True, read_only=True)
     total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    payment_label = serializers.CharField(source="get_payment_method_display", read_only=True)
+    bike = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = (
             "id", "customer_name", "customer_phone", "delivery_address",
-            "payment_method", "status", "notes", "items", "total", "created_at",
+            "payment_method", "payment_label", "status", "status_label", "notes",
+            "items", "total", "bike", "created_at",
         )
+
+    def get_bike(self, order):
+        return order.bike.label if order.bike_id else None
+
+
+class OrderSummarySerializer(serializers.ModelSerializer):
+    """One row of a customer's order history."""
+    total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    item_count = serializers.SerializerMethodField()
+    item_names = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = ("id", "status", "status_label", "total", "item_count", "item_names", "created_at")
+
+    def get_item_count(self, order):
+        return sum(item.quantity for item in order.items.all())
+
+    def get_item_names(self, order):
+        return [item.product_name for item in order.items.all()]

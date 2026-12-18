@@ -27,6 +27,12 @@ class Order(models.Model):
         "accounts.User", null=True, blank=True,
         on_delete=models.SET_NULL, related_name="orders",
     )
+    # Which of the customer's bikes the order is for (optional, signed-in
+    # customers only) - so the shop can check parts fit before dispatch.
+    bike = models.ForeignKey(
+        "accounts.Bike", null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="orders",
+    )
     customer_name = models.CharField(max_length=150)
     customer_phone = models.CharField(max_length=20)
     delivery_address = models.TextField()

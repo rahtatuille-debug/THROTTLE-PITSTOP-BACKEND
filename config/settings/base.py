@@ -38,6 +38,7 @@ INSTALLED_APPS = [
 
     "rest_framework",
     "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "django_filters",
 
@@ -46,6 +47,7 @@ INSTALLED_APPS = [
     "apps.launches",
     "apps.core",
     "apps.orders",
+    "apps.workshop",
 ]
 
 MIDDLEWARE = [
@@ -146,7 +148,67 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
+    # Limits for the endpoints that are worth abusing. Views opt in with
+    # throttle_scope. Requests come through the storefront's server, which
+    # passes the shopper's IP on in X-Forwarded-For.
+    "DEFAULT_THROTTLE_CLASSES": ("rest_framework.throttling.ScopedRateThrottle",),
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": "20/min",
+        "password_reset": "5/hour",
+        "bookings": "20/day",
+    },
 }
+
+# Customer sign-in: a short-lived access token and a 30-day refresh token.
+# The storefront keeps both in httpOnly cookies (not readable by page
+# scripts). Refresh tokens aren't rotated on use, so parallel requests can't
+# race each other into a sign-out; instead, signing out, changing or
+# resetting the password and deleting the account revoke them
+# (token_blacklist).
+from datetime import timedelta  # noqa: E402
+
+# Rate limits and sign-in lockouts are counted in the cache. A database
+# table is shared by every gunicorn worker (memory caches aren't), so the
+# limits hold whatever the worker count. start.sh creates the table.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "django_cache",
+    }
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
+    "ROTATE_REFRESH_TOKENS": False,
+    "UPDATE_LAST_LOGIN": True,
+}
+
+# Email: forgotten-password links and workshop booking updates. With no
+# EMAIL_HOST set, emails are printed to the log instead of sent (fine for
+# development; in production set the SMTP details, e.g. Resend's
+# smtp.resend.com with user "resend" and an API key as the password).
+EMAIL_HOST = env("EMAIL_HOST", default="")
+EMAIL_BACKEND = env(
+    "EMAIL_BACKEND",
+    default="django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
+    else "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_TIMEOUT = 10
+# Set to an address on a domain the email service has verified.
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Throttle Pitstop <webmaster@localhost>")
+# Where new workshop bookings are emailed. Leave blank to rely on admin.
+SHOP_NOTIFICATION_EMAIL = env("SHOP_NOTIFICATION_EMAIL", default="")
+
+# How long a forgotten-password link works.
+PASSWORD_RESET_TIMEOUT = 2 * 60 * 60
+
+# The storefront's address, for links in emails (password reset).
+FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:3000").rstrip("/")
 
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:3000"])
 
