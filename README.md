@@ -2,7 +2,9 @@
 
 Django + Django REST Framework API for the Throttle Pitstop store
 (Anwar Center, Karen). Currently covers **Phase 0–3** of the build plan:
-project foundations, auth, the product catalog, and guest checkout (orders).
+project foundations, auth, the product catalog, customer accounts and
+workshop bookings. Customers order on WhatsApp (the storefront writes the
+message), so the API takes no orders.
 
 ## Stack
 - Django 5 + Django REST Framework
@@ -53,8 +55,6 @@ docker compose exec web python manage.py seed_catalog
 | GET    | `/api/categories/`         | List categories                      |
 | GET    | `/api/products/`           | List active products (paginated, filter by `?category__slug=`) |
 | GET    | `/api/products/<slug>/`    | Product detail                       |
-| POST   | `/api/orders/`             | Place an order. Guests need no login; with a customer's token the order is saved to their account and can name one of their bikes |
-| GET    | `/api/orders/<id>/`        | Order detail for the confirmation page. Guest orders are readable by id; account orders only by their owner (or staff) |
 | GET    | `/api/launches/`           | Published launch pages, newest first (the home page's “New drop” banner) |
 | GET    | `/api/launches/<slug>/`    | One launch page: opening, chapters, specs, fitted photos and the linked product |
 | GET    | `/api/bookings/options/`   | Services, time slots and the booking window, for the booking form |
@@ -78,8 +78,6 @@ from its server (see the frontend README).
 | POST | `/api/auth/password-reset/` | `{email}`. Always 202; emails a link to `FRONTEND_URL/account/reset-password` if the account exists |
 | POST | `/api/auth/password-reset/confirm/` | `{uid, token, new_password}`. Link is valid for 2 hours, once |
 | POST | `/api/auth/delete/` | `{password}`. Closes the account: personal details, addresses, bikes and saved gear are removed, open bookings cancelled; orders stay for the shop's records |
-| GET | `/api/account/orders/` | The customer's orders, newest first (paginated) |
-| GET | `/api/account/orders/<id>/` | One of them |
 | GET/POST, PATCH/DELETE `<id>/` | `/api/account/addresses/` | Delivery addresses (max 10). The first is the default; one default at a time |
 | GET/POST, PATCH/DELETE `<id>/` | `/api/account/bikes/` | The garage (max 10) |
 | GET/POST | `/api/account/wishlist/` | Saved gear. POST `{product_id}` |
@@ -161,9 +159,13 @@ photos in admin to complete it.
 
 ## What's not built yet
 
-Orders can be placed with Cash on Delivery or M-Pesa selected, but
-actual M-Pesa payment (STK push) isn't integrated yet — that's Phase 4–5.
-Staff confirm and update orders from Django admin. See `throttle-pitstop-build-plan.md`.
+Orders are placed on WhatsApp: the storefront's checkout writes the bag and
+the customer's details into a message to the shop, and staff handle the rest
+in the chat. The API has no order endpoints. The `orders` app stays so that
+orders placed on the site before the switch remain in Django admin (Orders),
+where staff can still update their status. Stock doesn't change on its
+own: update it in admin (Catalog → Products). Online M-Pesa payment (STK push)
+isn't built. See `throttle-pitstop-build-plan.md`.
 
 ## Deploying
 

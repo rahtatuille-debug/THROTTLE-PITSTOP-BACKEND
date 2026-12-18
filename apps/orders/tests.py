@@ -4,71 +4,50 @@ from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from apps.accounts.models import Bike, User
+from apps.accounts.models import User
 from apps.catalog.models import Category, Product
 
-from .models import Order
+from .models import Order, OrderItem
 
 PASSWORD = "Pitstop-Karen-2026"
 
 
-def signed_in_client(user):
-    client = APIClient()
-    tokens = client.post("/api/auth/login/", {"email": user.email, "password": PASSWORD}, format="json").data
-    client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
-    return client
+class OrdersMovedToWhatsAppTests(TestCase):
+    """Customers order on WhatsApp, so the API takes and shows no orders.
+    Orders placed before the switch stay in Django admin."""
 
-
-class AccountOrderTests(TestCase):
     def setUp(self):
         cache.clear()
         category = Category.objects.create(name="Lights", slug="lights-test")
         self.product = Product.objects.create(name="Test light", slug="test-light", category=category,
                                               price=Decimal("12000"), stock=10, is_active=True)
         self.user = User.objects.create_user(username="a@example.com", email="a@example.com", password=PASSWORD)
-        self.other = User.objects.create_user(username="b@example.com", email="b@example.com", password=PASSWORD)
-        self.bike = Bike.objects.create(user=self.user, make="BMW", model="F 800 GS", year=2012)
-        self.others_bike = Bike.objects.create(user=self.other, make="Honda", model="CBR1000RR")
+        self.order = Order.objects.create(customer_name="Wanjiru", customer_phone="0712345678",
+                                          delivery_address="Karen", payment_method="cod", user=self.user)
+        OrderItem.objects.create(order=self.order, product=self.product, product_name="Test light",
+                                 unit_price=Decimal("12000"), quantity=1)
 
-    def order_data(self, **extra):
-        return {
-            "customer_name": "Wanjiru", "customer_phone": "0712345678", "delivery_address": "Karen",
-            "payment_method": "cod", "items": [{"product_id": self.product.pk, "quantity": 1}], **extra,
-        }
+    def test_no_public_order_endpoints(self):
+        client = APIClient()
+        response = client.post("/api/orders/", {
+            "customer_name": "Guest", "customer_phone": "0712345678", "delivery_address": "Karen",
+            "payment_method": "cod", "items": [{"product_id": self.product.pk, "quantity": 1}],
+        }, format="json")
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(client.get(f"/api/orders/{self.order.pk}/").status_code, 404)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 10)
+        self.assertEqual(Order.objects.count(), 1)
 
-    def test_signed_in_order_is_linked_and_listed(self):
-        client = signed_in_client(self.user)
-        created = client.post("/api/orders/", self.order_data(bike=self.bike.pk), format="json")
-        self.assertEqual(created.status_code, 201)
-        self.assertEqual(created.data["bike"], "BMW F 800 GS (2012)")
-        order = Order.objects.get()
-        self.assertEqual(order.user, self.user)
-        history = client.get("/api/account/orders/").data
-        self.assertEqual(history["count"], 1)
-        row = history["results"][0]
-        self.assertEqual(row["item_names"], ["Test light"])
-        self.assertEqual(row["status_label"], "Pending")
-        self.assertEqual(Decimal(row["total"]), Decimal("12000"))
-        self.assertEqual(client.get(f"/api/account/orders/{order.pk}/").status_code, 200)
-        self.assertEqual(signed_in_client(self.other).get("/api/account/orders/").data["count"], 0)
-        self.assertEqual(signed_in_client(self.other).get(f"/api/account/orders/{order.pk}/").status_code, 404)
+    def test_no_account_order_endpoints(self):
+        client = APIClient()
+        tokens = client.post("/api/auth/login/", {"email": self.user.email, "password": PASSWORD}, format="json").data
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        self.assertEqual(client.get("/api/account/orders/").status_code, 404)
+        self.assertEqual(client.get(f"/api/account/orders/{self.order.pk}/").status_code, 404)
 
-    def test_cannot_tag_an_order_with_someone_elses_bike(self):
-        client = signed_in_client(self.user)
-        response = client.post("/api/orders/", self.order_data(bike=self.others_bike.pk), format="json")
-        self.assertEqual(response.status_code, 400)
-        guest = APIClient().post("/api/orders/", self.order_data(bike=self.bike.pk), format="json")
-        self.assertEqual(guest.status_code, 400)
-
-    def test_guest_checkout_still_works_and_stays_public_by_id(self):
-        created = APIClient().post("/api/orders/", self.order_data(), format="json")
-        self.assertEqual(created.status_code, 201)
-        self.assertIsNone(Order.objects.get().user)
-        self.assertEqual(APIClient().get(f"/api/orders/{created.data['id']}/").status_code, 200)
-
-    def test_account_orders_are_private_on_the_public_endpoint(self):
-        created = signed_in_client(self.user).post("/api/orders/", self.order_data(), format="json")
-        url = f"/api/orders/{created.data['id']}/"
-        self.assertEqual(APIClient().get(url).status_code, 404)
-        self.assertEqual(signed_in_client(self.other).get(url).status_code, 404)
-        self.assertEqual(signed_in_client(self.user).get(url).status_code, 200)
+    def test_past_orders_stay_in_admin(self):
+        User.objects.create_superuser(username="staff", email="staff@example.com", password=PASSWORD)
+        self.client.login(username="staff", password=PASSWORD)
+        self.assertContains(self.client.get("/admin/orders/order/"), "Wanjiru")
+        self.assertContains(self.client.get(f"/admin/orders/order/{self.order.pk}/change/"), "Test light")

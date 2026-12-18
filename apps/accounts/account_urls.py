@@ -1,7 +1,6 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-from apps.orders.views import MyOrderDetailView, MyOrderListView
 from apps.workshop.views import BookingViewSet
 
 from .views import AddressViewSet, BikeViewSet, WishlistItemView, WishlistView
@@ -16,7 +15,5 @@ router.register("bookings", BookingViewSet, basename="account-booking")
 urlpatterns = [
     path("wishlist/", WishlistView.as_view(), name="account-wishlist"),
     path("wishlist/<int:product_id>/", WishlistItemView.as_view(), name="account-wishlist-item"),
-    path("orders/", MyOrderListView.as_view(), name="account-orders"),
-    path("orders/<int:pk>/", MyOrderDetailView.as_view(), name="account-order-detail"),
     path("", include(router.urls)),
 ]

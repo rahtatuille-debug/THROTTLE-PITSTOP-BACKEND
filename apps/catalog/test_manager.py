@@ -3,8 +3,6 @@ from django.contrib.auth.models import Permission
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.orders.serializers import OrderCreateSerializer
-from rest_framework.exceptions import ValidationError
 from .models import Product
 
 
@@ -51,11 +49,8 @@ class ShopManagerTests(TestCase):
         self.assertTrue(item["catalogue_only"])
         self.assertIsNone(item["stock"])
         self.assertEqual(item["helmet"]["colourways"], p.helmet["colourways"])
-        with self.assertRaises(ValidationError):
-            OrderCreateSerializer().validate_items([dict(product_id=p.pk, quantity=1)])
         other = Product.objects.create(name="Boots", category=p.category, price=100, stock=2)
         self.assertTrue(other.in_stock)
-        self.assertTrue(OrderCreateSerializer().validate_items([dict(product_id=other.pk, quantity=1)]))
 
 
 class ShopProductTests(TestCase):
