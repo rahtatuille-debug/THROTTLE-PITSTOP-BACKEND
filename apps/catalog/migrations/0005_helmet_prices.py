@@ -2,33 +2,52 @@ from decimal import Decimal
 
 from django.db import migrations
 
-# Shop prices (KES) by Axor model line. Only the standard lines are priced here;
-# Apex Smart Bluetooth keeps "Enquire" until the shop sets it.
+# Shop prices (KES) by Axor model line. Lines not listed keep "Enquire"
+# until the shop sets them.
 PRICES = {
     "Apex": Decimal("25000"),
+    "Apex Carbon": Decimal("50000"),
     "Brutale": Decimal("35000"),
     "Agera": Decimal("35000"),
-    "Apex Carbon": Decimal("50000"),
+    "X-Cross": Decimal("25000"),
+    "X-Cross Dual Visor": Decimal("25000"),
+    "Hunter": Decimal("25000"),
+    "Street": Decimal("25000"),
+    "Saber": Decimal("25000"),
+    "Kylo": Decimal("28000"),
 }
 
+# Lines the shop doesn't carry: hidden from the storefront (not deleted).
+HIDDEN = {"Apex Smart Bluetooth"}
 
-def set_prices(apps, schema_editor):
+
+def helmets(apps, schema_editor):
     Product = apps.get_model("catalog", "Product")
-    for product in Product.objects.using(schema_editor.connection.alias).exclude(helmet={}):
-        price = PRICES.get((product.helmet or {}).get("model"))
-        if price is not None:
-            product.price = price
+    return Product.objects.using(schema_editor.connection.alias).exclude(helmet={})
+
+
+def apply(apps, schema_editor):
+    for product in helmets(apps, schema_editor):
+        model = (product.helmet or {}).get("model")
+        if model in PRICES:
+            product.price = PRICES[model]
             product.save(update_fields=["price"])
+        elif model in HIDDEN:
+            product.is_active = False
+            product.save(update_fields=["is_active"])
 
 
-def clear_prices(apps, schema_editor):
-    Product = apps.get_model("catalog", "Product")
-    for product in Product.objects.using(schema_editor.connection.alias).exclude(helmet={}):
-        if (product.helmet or {}).get("model") in PRICES:
+def revert(apps, schema_editor):
+    for product in helmets(apps, schema_editor):
+        model = (product.helmet or {}).get("model")
+        if model in PRICES:
             product.price = None
             product.save(update_fields=["price"])
+        elif model in HIDDEN:
+            product.is_active = True
+            product.save(update_fields=["is_active"])
 
 
 class Migration(migrations.Migration):
     dependencies = [("catalog", "0004_future_eyes_lights")]
-    operations = [migrations.RunPython(set_prices, clear_prices)]
+    operations = [migrations.RunPython(apply, revert)]
