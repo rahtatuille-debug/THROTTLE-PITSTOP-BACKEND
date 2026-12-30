@@ -2,8 +2,7 @@ from decimal import Decimal
 
 from django.db import migrations
 
-# Shop prices (KES) by Axor model line. Lines not listed keep "Enquire"
-# until the shop sets them.
+# Shop prices (KES) by Axor model line.
 PRICES = {
     "Apex": Decimal("25000"),
     "Apex Carbon": Decimal("50000"),
@@ -18,7 +17,7 @@ PRICES = {
 }
 
 # Lines the shop doesn't carry: hidden from the storefront (not deleted).
-HIDDEN = {"Apex Smart Bluetooth"}
+HIDDEN = {"Apex Smart Bluetooth", "Retro Jet", "Retro Jet Carbon", "MX Carbon", "Retro Moto-X"}
 
 
 def helmets(apps, schema_editor):

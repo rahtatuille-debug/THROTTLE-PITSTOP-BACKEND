@@ -12,7 +12,7 @@ class ShopManagerTests(TestCase):
     def setUp(self):
         self.staff = get_user_model().objects.create_user(username="manager", is_staff=True)
         self.url = reverse("admin:catalog_product_changelist")
-        self.product = Product.objects.get(slug="axor-catalogue-axor-mx-carbon-helmet")
+        self.product = Product.objects.get(slug="axor-catalogue-axor-kylo-bean-helmet")
         self.edit = reverse("admin:catalog_product_change", args=[self.product.pk])
 
     def test_permissions_and_import(self):
@@ -22,16 +22,16 @@ class ShopManagerTests(TestCase):
         self.staff.user_permissions.add(Permission.objects.get(codename="view_product"))
         self.assertEqual(self.client.post(self.edit, {}).status_code, 403)
         self.assertContains(self.client.get("/admin/"), "Manage products")
-        page = self.client.get(self.url, {"q": "MX Carbon", "category__id__exact": "", "is_active__exact": "1"})
+        page = self.client.get(self.url, {"q": "Kylo Bean", "category__id__exact": "", "is_active__exact": "1"})
         self.assertContains(page, self.product.name)
         self.assertContains(page, self.product.cover)
         self.assertNotContains(page, "Brutale Fighter")
         self.assertEqual(Product.objects.exclude(helmet={}).count(), 69)
         self.assertEqual(sum(len(p.helmet["colourways"]) for p in Product.objects.exclude(helmet={})), 173)
         self.assertIsNone(self.product.stock)
-        self.assertIsNone(self.product.price)
+        self.assertEqual(self.product.price, 28000)  # Kylo price set in 0005
         response = self.client.get("/api/products/?page_size=100").json()
-        self.assertEqual(sum(bool(p.get("catalogue_only")) and "axor-catalogue" in p["slug"] for p in response["results"]), 67)  # 69 imported, 2 Apex Smart Bluetooth hidden (0005)
+        self.assertEqual(sum(bool(p.get("catalogue_only")) and "axor-catalogue" in p["slug"] for p in response["results"]), 50)  # 69 imported, 19 unstocked lines hidden (0005)
         self.assertTrue(response["managed_catalogue"])
 
     def test_edit_and_visibility(self):
