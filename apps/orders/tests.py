@@ -123,3 +123,19 @@ class HelmetOrderTests(TestCase):
             "items": [{"product_id": hidden.pk, "quantity": 1, "colour": colour["name"], "size": colour["sizes"][0]}],
         }, format="json")
         self.assertEqual(response.status_code, 400)
+
+
+class WhatsAppOrderTests(TestCase):
+    def test_orders_default_to_whatsapp(self):
+        cache.clear()
+        category = Category.objects.create(name="Gear", slug="gear-test")
+        product = Product.objects.create(name="Gloves", slug="gloves-test", category=category,
+                                         price=Decimal("3000"), stock=4, is_active=True)
+        response = APIClient().post("/api/orders/", {
+            "customer_name": "Achieng", "customer_phone": "0712345678", "delivery_address": "Karen",
+            "items": [{"product_id": product.pk, "quantity": 1}],
+        }, format="json")
+        self.assertEqual(response.status_code, 201)
+        order = Order.objects.get()
+        self.assertEqual(order.payment_method, "whatsapp")
+        self.assertEqual(APIClient().get(f"/api/orders/{order.pk}/").data["payment_label"], "Arranged on WhatsApp")

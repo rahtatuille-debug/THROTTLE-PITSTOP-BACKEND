@@ -14,9 +14,13 @@ class Order(models.Model):
         (STATUS_DELIVERED, "Delivered"),
         (STATUS_CANCELLED, "Cancelled"),
     ]
+    PAYMENT_WHATSAPP = "whatsapp"
     PAYMENT_COD = "cod"
     PAYMENT_MPESA = "mpesa"
     PAYMENT_CHOICES = [
+        # Orders placed on the site are finished on WhatsApp: the shop confirms
+        # stock, delivery and payment there. COD/M-Pesa remain for older orders.
+        (PAYMENT_WHATSAPP, "Arranged on WhatsApp"),
         (PAYMENT_COD, "Cash on Delivery"),
         (PAYMENT_MPESA, "M-Pesa"),
     ]
@@ -36,7 +40,7 @@ class Order(models.Model):
     customer_name = models.CharField(max_length=150)
     customer_phone = models.CharField(max_length=20)
     delivery_address = models.TextField()
-    payment_method = models.CharField(max_length=10, choices=PAYMENT_CHOICES)
+    payment_method = models.CharField(max_length=10, choices=PAYMENT_CHOICES, default=PAYMENT_WHATSAPP)
     status = models.CharField(
         max_length=12, choices=STATUS_CHOICES, default=STATUS_PENDING
     )
