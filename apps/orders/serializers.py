@@ -12,6 +12,9 @@ class OrderItemCreateSerializer(serializers.Serializer):
     so we can snapshot product_name/unit_price and decrement stock."""
     product_id = serializers.IntegerField()
     quantity = serializers.IntegerField(min_value=1)
+    # Helmets only: the colourway name and size the customer picked.
+    colour = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    size = serializers.CharField(max_length=10, required=False, allow_blank=True, default="")
 
 
 class OrderCreateSerializer(serializers.ModelSerializer):
@@ -52,7 +55,12 @@ class OrderCreateSerializer(serializers.ModelSerializer):
                     f"Product {item['product_id']} is no longer available."
                 )
                 continue
-            if item["quantity"] > product.stock:
+            if product.helmet:
+                problem = product.helmet_choice_error(item.get("colour", ""), item.get("size", ""))
+                if problem:
+                    errors.append(problem)
+                    continue
+            if product.stock is not None and item["quantity"] > product.stock:
                 errors.append(
                     f"Only {product.stock} left of \"{product.name}\" "
                     f"(requested {item['quantity']})."
@@ -82,7 +90,13 @@ class OrderCreateSerializer(serializers.ModelSerializer):
             quantity = item["quantity"]
             if not product.is_active or product.catalogue_only:
                 raise serializers.ValidationError("This item is unavailable for online checkout.")
-            if quantity > product.stock:
+            colour, size = "", ""
+            if product.helmet:
+                colour, size = item.get("colour", ""), item.get("size", "")
+                problem = product.helmet_choice_error(colour, size)
+                if problem:
+                    raise serializers.ValidationError(problem)
+            if product.stock is not None and quantity > product.stock:
                 raise serializers.ValidationError(
                     f"Only {product.stock} left of \"{product.name}\" "
                     f"(requested {quantity})."
@@ -93,9 +107,12 @@ class OrderCreateSerializer(serializers.ModelSerializer):
                 product_name=product.name,
                 unit_price=product.price,
                 quantity=quantity,
+                colour=colour,
+                size=size,
             )
-            product.stock -= quantity
-            product.save(update_fields=["stock"])
+            if product.stock is not None:
+                product.stock -= quantity
+                product.save(update_fields=["stock"])
 
         return order
 
@@ -105,7 +122,7 @@ class OrderItemDetailSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = OrderItem
-        fields = ("id", "product", "product_name", "unit_price", "quantity", "line_total")
+        fields = ("id", "product", "product_name", "colour", "size", "unit_price", "quantity", "line_total")
 
 
 class OrderDetailSerializer(serializers.ModelSerializer):
@@ -142,4 +159,5 @@ class OrderSummarySerializer(serializers.ModelSerializer):
         return sum(item.quantity for item in order.items.all())
 
     def get_item_names(self, order):
-        return [item.product_name for item in order.items.all()]
+        return [f"{item.product_name} ({item.options})" if item.options else item.product_name
+                for item in order.items.all()]

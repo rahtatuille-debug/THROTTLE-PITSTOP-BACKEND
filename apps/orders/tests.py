@@ -72,3 +72,54 @@ class AccountOrderTests(TestCase):
         self.assertEqual(APIClient().get(url).status_code, 404)
         self.assertEqual(signed_in_client(self.other).get(url).status_code, 404)
         self.assertEqual(signed_in_client(self.user).get(url).status_code, 200)
+
+
+class HelmetOrderTests(TestCase):
+    """Helmets are ordered by colourway + size, checked against the helmet's own data."""
+
+    def setUp(self):
+        cache.clear()
+        self.helmet = Product.objects.get(slug="axor-catalogue-axor-kylo-bean-helmet")
+        self.colour = self.helmet.helmet["colourways"][0]
+        self.size = self.colour["sizes"][0]
+
+    def order(self, **item):
+        line = {"product_id": self.helmet.pk, "quantity": 1, **item}
+        return APIClient().post("/api/orders/", {
+            "customer_name": "Otieno", "customer_phone": "0712345678", "delivery_address": "Karen",
+            "payment_method": "cod", "items": [line],
+        }, format="json")
+
+    def test_priced_helmet_is_orderable(self):
+        self.assertFalse(self.helmet.catalogue_only)
+        self.assertTrue(self.helmet.in_stock)
+        self.assertIsNone(self.helmet.stock)
+
+    def test_order_records_colour_and_size(self):
+        response = self.order(colour=self.colour["name"], size=self.size, quantity=2)
+        self.assertEqual(response.status_code, 201)
+        item = Order.objects.get().items.get()
+        self.assertEqual((item.colour, item.size, item.quantity), (self.colour["name"], self.size, 2))
+        self.assertEqual(item.unit_price, Decimal("28000"))
+        detail = APIClient().get(f"/api/orders/{response.data['id']}/").data
+        self.assertEqual(detail["items"][0]["colour"], self.colour["name"])
+        self.assertEqual(detail["items"][0]["size"], self.size)
+        self.helmet.refresh_from_db()
+        self.assertIsNone(self.helmet.stock)  # untracked stock is left alone
+
+    def test_colour_and_size_are_required_and_checked(self):
+        self.assertEqual(self.order().status_code, 400)
+        self.assertEqual(self.order(colour=self.colour["name"]).status_code, 400)
+        self.assertEqual(self.order(colour="NOT A COLOUR", size=self.size).status_code, 400)
+        self.assertEqual(self.order(colour=self.colour["name"], size="XXXXL").status_code, 400)
+        self.assertFalse(Order.objects.exists())
+
+    def test_unpriced_or_hidden_helmets_cannot_be_ordered(self):
+        hidden = Product.objects.get(slug="axor-catalogue-axor-mx-carbon-helmet")
+        colour = hidden.helmet["colourways"][0]
+        response = APIClient().post("/api/orders/", {
+            "customer_name": "Otieno", "customer_phone": "0712345678", "delivery_address": "Karen",
+            "payment_method": "cod",
+            "items": [{"product_id": hidden.pk, "quantity": 1, "colour": colour["name"], "size": colour["sizes"][0]}],
+        }, format="json")
+        self.assertEqual(response.status_code, 400)

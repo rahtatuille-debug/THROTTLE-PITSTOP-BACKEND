@@ -36,8 +36,14 @@ class Product(models.Model):
 
     @property
     def catalogue_only(self):
-        # Orders currently have no colour/size selection.
-        return bool(self.helmet) or self.price is None or self.stock is None or self.price <= 0
+        """True when the product can't be ordered online (customers call instead)."""
+        if self.price is None or self.price <= 0:
+            return True
+        if self.helmet:
+            # Helmets are ordered by colourway and size; stock isn't tracked per
+            # variant, so a priced helmet is orderable and staff confirm the fit.
+            return False
+        return self.stock is None
 
     is_active = models.BooleanField(
         default=True, help_text="Untick to hide from the storefront without deleting it"
@@ -61,7 +67,19 @@ class Product(models.Model):
 
     @property
     def in_stock(self):
-        return not self.catalogue_only and self.stock > 0
+        if self.catalogue_only:
+            return False
+        return self.stock is None or self.stock > 0
+
+    def helmet_choice_error(self, colour, size):
+        """Why a colour/size choice is invalid for this helmet, or None if it's fine."""
+        colourway = next((c for c in self.helmet.get("colourways", []) if c.get("name") == colour), None)
+        if colourway is None:
+            return f'Choose a colour for "{self.name}".'
+        sizes = colourway.get("sizes") or self.helmet.get("available_sizes") or []
+        if size not in sizes:
+            return f'Choose a size for "{self.name}" in {colour}.'
+        return None
 
     def __str__(self):
         return self.name
