@@ -31,7 +31,7 @@ class ShopManagerTests(TestCase):
         self.assertIsNone(self.product.stock)
         self.assertIsNone(self.product.price)
         response = self.client.get("/api/products/?page_size=100").json()
-        self.assertEqual(sum(bool(p.get("catalogue_only")) and "axor-catalogue" in p["slug"] for p in response["results"]), 69)
+        self.assertEqual(sum(bool(p.get("catalogue_only")) and "axor-catalogue" in p["slug"] for p in response["results"]), 67)  # 69 imported, 2 Apex Smart Bluetooth hidden (0005)
         self.assertTrue(response["managed_catalogue"])
 
     def test_edit_and_visibility(self):
