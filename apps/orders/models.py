@@ -14,9 +14,13 @@ class Order(models.Model):
         (STATUS_DELIVERED, "Delivered"),
         (STATUS_CANCELLED, "Cancelled"),
     ]
+    PAYMENT_WHATSAPP = "whatsapp"
     PAYMENT_COD = "cod"
     PAYMENT_MPESA = "mpesa"
     PAYMENT_CHOICES = [
+        # Orders placed on the site are finished on WhatsApp: the shop confirms
+        # stock, delivery and payment there. COD/M-Pesa remain for older orders.
+        (PAYMENT_WHATSAPP, "Arranged on WhatsApp"),
         (PAYMENT_COD, "Cash on Delivery"),
         (PAYMENT_MPESA, "M-Pesa"),
     ]
@@ -36,7 +40,7 @@ class Order(models.Model):
     customer_name = models.CharField(max_length=150)
     customer_phone = models.CharField(max_length=20)
     delivery_address = models.TextField()
-    payment_method = models.CharField(max_length=10, choices=PAYMENT_CHOICES)
+    payment_method = models.CharField(max_length=10, choices=PAYMENT_CHOICES, default=PAYMENT_WHATSAPP)
     status = models.CharField(
         max_length=12, choices=STATUS_CHOICES, default=STATUS_PENDING
     )
@@ -65,10 +69,18 @@ class OrderItem(models.Model):
     product_name = models.CharField(max_length=200)
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     quantity = models.PositiveIntegerField()
+    # The customer's pick for helmets (blank for everything else).
+    colour = models.CharField(max_length=80, blank=True)
+    size = models.CharField(max_length=10, blank=True)
 
     @property
     def line_total(self):
         return self.unit_price * self.quantity
 
+    @property
+    def options(self):
+        return ", ".join(v for v in (self.colour, self.size) if v)
+
     def __str__(self):
-        return f"{self.quantity} x {self.product_name}"
+        name = f"{self.product_name} ({self.options})" if self.options else self.product_name
+        return f"{self.quantity} x {name}"

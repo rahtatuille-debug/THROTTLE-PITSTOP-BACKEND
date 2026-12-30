@@ -6,7 +6,7 @@ class OrderItemInline(admin.TabularInline):
     # Matches the ProductImageInline pattern in apps/catalog/admin.py.
     model = OrderItem
     extra = 0
-    readonly_fields = ("product", "product_name", "unit_price", "quantity")
+    readonly_fields = ("product", "product_name", "colour", "size", "unit_price", "quantity")
     can_delete = False
 
     def has_add_permission(self, request, obj=None):
@@ -60,5 +60,7 @@ class OrderAdmin(admin.ModelAdmin):
         if just_cancelled:
             for item in obj.items.select_related("product"):
                 product = item.product
+                if product.stock is None:
+                    continue  # stock isn't tracked for this product (e.g. helmets)
                 product.stock += item.quantity
                 product.save(update_fields=["stock"])
