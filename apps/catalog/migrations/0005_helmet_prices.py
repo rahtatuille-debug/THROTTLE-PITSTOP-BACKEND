@@ -3,11 +3,12 @@ from decimal import Decimal
 from django.db import migrations
 
 # Shop prices (KES) by Axor model line. Only the standard lines are priced here;
-# Apex Carbon and Apex Smart Bluetooth keep "Enquire" until the shop sets them.
+# Apex Smart Bluetooth keeps "Enquire" until the shop sets it.
 PRICES = {
     "Apex": Decimal("25000"),
     "Brutale": Decimal("35000"),
     "Agera": Decimal("35000"),
+    "Apex Carbon": Decimal("50000"),
 }
 
 
